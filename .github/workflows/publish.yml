@@ -15,6 +15,7 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,6 +42,7 @@ jobs:
       contents: read
       id-token: write # This is required for authentication using OIDC
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       # Defense in depth: the tag glob above is looser than semver, so reject
       # anything that is not exactly vMAJOR.MINOR.PATCH before publishing.
