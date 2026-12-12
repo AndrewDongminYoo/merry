@@ -9,6 +9,13 @@ name: Verify
 permissions:
   contents: read
 
+# A newer commit on a pull request replaces the run for the older one.
+# A push to main gets a group of its own, so it is never cancelled or
+# left waiting behind another run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 env:
   # Actions will be forced to run with Node.js 24 by default starting June 2nd, 2026.
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -17,6 +24,7 @@ jobs:
   blobs:
     name: Blobs match native sources
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,6 +41,7 @@ jobs:
   test:
     name: Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,6 +64,7 @@ jobs:
   test-windows:
     name: Tests on Windows
     runs-on: windows-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,6 +82,7 @@ jobs:
   test-min-sdk:
     name: Tests on the minimum Dart SDK
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -92,6 +103,7 @@ jobs:
   native:
     name: Native crate builds
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
