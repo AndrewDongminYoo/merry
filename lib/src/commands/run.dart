@@ -27,8 +27,7 @@ class RunCommand extends Command<int> {
   String get invocation => '$_commandPath [options] <script> [-- <script-args>...]';
 
   @override
-  String get usageFooter =>
-      '\nExamples:\n  $_commandPath --quiet test\n  $_commandPath build -- --delete-conflicting-outputs';
+  String get usageFooter => '\nExamples:\n  $_commandPath --quiet test\n  $_commandPath test -- --reporter expanded';
 
   @override
   Future<int> run() async {

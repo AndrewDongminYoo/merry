@@ -1,28 +1,43 @@
 # Repository Guidelines
 
-## Project Structure & Module Organization
+## Codebase
 
-`merry` is a Dart CLI with a small Rust native library for process handling. Entry points live in `bin/` and `lib/`, with implementation grouped under `lib/src/commands`, `lib/src/utils`, `lib/src/error`, and `lib/src/bindings`. Precompiled native artifacts are checked in under `lib/src/blobs/`. Rust sources and release settings live in `native/`. Tests are in `test/`, and the sample package used for manual verification lives in `example/`. CI workflows are in `.github/workflows/`.
+- Start with `bin/merry.dart` for CLI dispatch and `lib/src/commands/` for individual commands.
+  The runner forwards unknown command names to `run`.
+  When generating an invocation for a configured script, use `merry run <script>` so built-in command names do not take precedence.
+- Follow `lib/src/utils/pubspec.dart` for config loading, `lib/src/utils/definition.dart` for metadata keys, and `lib/src/utils/scripts_registry.dart` for script resolution and execution.
+  Create a fresh `ScriptsRegistry` for each configuration or test case because its caches are instance-local.
+- Keep argument parsing, config checks, and user-facing diagnostics in Dart.
+  `lib/src/error/` defines typed CLI errors, and `lib/src/bindings/run_script.dart` calls the Rust shell runner in `native/src/lib.rs` through the checked-in blobs.
+- Keep user-facing usage and configuration examples in the [README](README.md#api-documentation).
 
-## Build, Test, and Development Commands
+## Develop and verify
 
-- `dart pub get`: install Dart dependencies.
-- `dart analyze`: run the repository lint set from `analysis_options.yaml`.
-- `dart test`: run the unit test suite in `test/`.
-- `dart run build_runner build`: regenerate Mockito mocks after changing `@GenerateMocks`.
-- `dart run bin/merry.dart ls -d`: inspect available scripts and descriptions from the local checkout.
-- `dart run bin/merry.dart test`: run the repo-defined `test` script from `merry.yaml`.
-- `cd native && cargo build --release`: build the Rust library manually.
-- `dart run bin/merry.dart build linux-x64`: rebuild and copy a platform blob using the scripted workflow.
+- Run `dart pub get`, `dart analyze`, and `dart test` from the repository root.
+  Run a focused test with `dart test test/cli_test.dart` and format edited Dart files with `dart format <files>`.
+- Use `dart run bin/merry.dart ls -d` to inspect the repository scripts and `example/` for a sample project.
+- Regenerate the Mockito fixtures with `dart run build_runner build` after changing `@GenerateMocks`.
+  Keep generated mocks next to their test files.
+- Inject `runCommand` in `ScriptsRegistry` unit tests for execution order and failure handling.
+  Use a separate CLI process to verify the real native runner's stdout, stderr, stdin, and exit status.
+  Use a pseudoterminal for interactive prompts, Ctrl+C, and terminal job control.
+- Follow the repository's Dart analysis rules and naming conventions.
+  Keep tests in `test/` and name them `*_test.dart`.
+- Keep dependency lower bounds resolvable on the minimum SDK declared in `pubspec.yaml`.
+  The [Verify workflow](.github/workflows/verify.yml) checks Linux, Windows, and the minimum SDK.
 
-## Coding Style & Naming Conventions
+## Native builds
 
-Use standard Dart formatting with 2-space indentation and run `dart format .` before submitting changes. Follow the existing lint policy: prefer `package:` imports, explicit return types, and strong typing over `dynamic`. Use `UpperCamelCase` for types, `lowerCamelCase` for members, and `snake_case.dart` for filenames. Keep CLI-facing behavior in `lib/src/commands/`; keep parsing, YAML, and reference helpers in `lib/src/utils/`.
+- Build the Rust crate locally with `cargo build --manifest-path native/Cargo.toml --release` when testing native changes.
+  To exercise the local build through the CLI, use the matching `build` script in `merry.yaml` and keep the resulting host-only blob out of commits.
+- Rebuild the full blob set through the manual [Compile blobs workflow](.github/workflows/build.yml) before merging changes to the native build inputs.
+  Dispatch from the change branch and merge the resulting blob update into that branch before merging the parent PR.
+  Releases load the checked-in blobs from `lib/src/blobs/`.
+- Run `.github/scripts/check-blobs.sh` to compare the Git index's native build inputs with the recorded blob stamp.
+  The Verify and [Publish workflows](.github/workflows/publish.yml) run the same check.
 
-## Testing Guidelines
+## GitHub changes
 
-Tests use `package:test` with `mockito` for file system doubles. Name files `*_test.dart` and keep generated mocks alongside the test file, as in `test/utils_test.dart` and `test/utils_test.mocks.dart`. Add focused tests for command parsing, YAML script resolution, positional arguments, and error handling whenever behavior changes. No coverage gate is configured, so rely on targeted regression tests.
-
-## Commit & Pull Request Guidelines
-
-Recent history uses Conventional Commit prefixes such as `feat:`, `style:`, `ci:`, and `chore:`. Keep subjects short, imperative, and scoped to one change. Pull requests should explain user-visible CLI changes, note affected platforms when touching `lib/src/blobs/` or `native/`, link the related issue when applicable, and include sample output or screenshots for changes to `ls`, JSON output, or docs.
+- Pass `--repo AndrewDongminYoo/merry` to `gh` commands that accept it.
+- Use short, imperative Conventional Commit subjects.
+- Explain user-visible CLI changes in the PR, link the relevant issue, list affected platforms for native changes, and include sample output for changes to rendered CLI output or JSON.
