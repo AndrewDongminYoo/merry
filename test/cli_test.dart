@@ -123,7 +123,7 @@ void main() {
       '': 'merry ls --output=json',
       'init': 'merry init --dry-run',
       'ls': 'merry ls --output=json',
-      'run': 'merry run build -- --delete-conflicting-outputs',
+      'run': 'merry run test -- --reporter expanded',
       'source': 'merry source --absolute',
       'upgrade': 'merry upgrade',
     };

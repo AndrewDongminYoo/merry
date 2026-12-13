@@ -12,7 +12,6 @@
 Merry is a script manager for Dart.
 
 > **Merry** is a maintained fork of [derry](https://pub.dev/packages/derry) by [Frenco](https://github.com/frencojobs).
-> All script definitions are compatible — only the CLI command changes from `derry` to `merry`.
 > See [Migrating from derry](#migrating-from-derry) below.
 
 ## Overview
@@ -42,9 +41,9 @@ merry build
 
 ## Fork, License, and Credits
 
-Merry is a maintained fork of [derry](https://pub.dev/packages/derry). This repository keeps the upstream MIT license and preserves the original `derry` copyright notice alongside Merry's own copyright notice in [LICENSE](LICENSE).
+This repository preserves the original `derry` copyright notice alongside Merry's own copyright notice in [LICENSE](LICENSE).
 
-The script definition format stays compatible with `derry`, while ongoing development in this fork continues under the `merry` CLI name. Changes added in Merry include:
+Merry extends the original script definition format with:
 
 - command-group defaults with `(default)`
 - positional argument placeholders such as `$1`, `$2`, and so on
@@ -62,53 +61,52 @@ This project is based on `derry`, originally created by Frenco Jobs. Thanks to F
 
 ## Installation
 
-Install merry as a global dependency from [pub.dev](https://pub.dev) like this.
+Install Merry globally from [pub.dev](https://pub.dev/packages/merry).
 
 ```bash
 dart pub global activate merry
 ```
 
-Then use merry to run a command from the current dart/flutter project.
+Check the installation with `merry --help`.
 
-```bash
-merry [script]
-```
+This README describes the current source tree.
+Use `merry init --help` and `merry run --help` to check which options your installed release supports.
 
 <br>
 
 ## Usage
 
 To set up a project, run `merry init` in its root.
-It writes a `merry.yaml` with a starter set of scripts and links it from `pubspec.yaml`.
+For a project without a `scripts` entry, it generates `merry.yaml` and links it from `pubspec.yaml`.
+See [Create a starter config](#create-a-starter-config) for existing configurations and non-interactive use.
 
 ```bash
 merry init
 ```
 
-The generated scripts follow what the project actually declares — no `flutter build apk` without an `android/` directory, no `generate` without `build_runner`.
-
-When called, merry will look for a `pubspec.yaml` file in the current directory, and will throw an error if it doesn't exist. The scripts can be declared within the `scripts` node of the `pubspec.yaml` file.
+You can also define scripts directly under `scripts` in `pubspec.yaml`.
 
 ```yaml
 scripts:
   build: dart run build_runner build
+  greet: echo Hello
 ```
 
 ```bash
 merry build
-# or even with additional arguments
-merry build -- --delete-conflicting-outputs
+merry run greet -- World
 ```
 
-Use `merry run --quiet <script>` when a pipeline needs the script's stdout without merry's execution log.
+Use `merry run <script>` when a script name matches a built-in command such as `run` or `ls`.
+Use `merry run --quiet <script>` to suppress Merry's execution banner and command echoes while keeping the script's streams and exit status.
 
 <br>
 
 ## API Documentation
 
-**Use definition file**
+### Use a definition file
 
-Scripts can be configured just inside the `pubspec.yaml` file or within a separate file. When using a separate file to configure scripts, pass the file name as the value of the `scripts` node in the `pubspec.yaml` file.
+To keep scripts in a separate file, set `scripts` in `pubspec.yaml` to a path inside the project.
 
 ```yaml
 # pubspec.yaml
@@ -120,9 +118,11 @@ scripts: merry.yaml
 build: dart run build_runner build
 ```
 
-**Use scripts as List**
+### Use a list of commands
 
-A script can either be a single string or a list of strings. If it is a list, the strings inside of the list will be executed synchronously in the given order of the list.
+A script can be a single command or a list of commands.
+By default, Merry runs the list in order and returns the first failure code after the list finishes.
+Set `(execution): once` on a script definition to stop the list on the first failure.
 
 ```yaml
 build:
@@ -131,37 +131,32 @@ build:
   - dart run build_runner build
 ```
 
-**Nested scripts**
+### Nested scripts
 
-Scripts can be nested as the user needed. For example, you can use them to use different implementations of the build script based on operating system.
+Group related scripts under a shared name and pass the full script name to Merry.
 
 ```yaml
 build:
-  windows:
-    - echo 0 # do something
-  mac:
-    - echo 1 # do something else
+  debug: echo Debug build
+  release: echo Release build
 ```
 
-And you can use them by calling `merry build windows` on windows and `merry build mac` on macOS.
+Run `merry build debug` or `merry build release`.
 
-**Pre and post scripts**
+### Pre and post scripts
 
-With pre & post scripts, you can easily define a script to run before and after a specific script without hassling with references. Merry automatically understands them from the names.
+Prefix a script's name with `pre` or `post` to run a hook before or after the main script.
 
 ```yaml
-prepublish:
-  - cargo build && copy target blob
-  - dart test
-publish:
-  - dart pub publish
-postpublish:
-  - rm -rf blob
+precheck: echo Starting checks
+check: dart analyze
+postcheck: echo Checks finished
 ```
 
-**Configure script descriptions**
+### Configure script descriptions
 
-You can add a string to `(description)` option, which can be useful when viewing through a list of available via `merry ls -d` command. When you are using `(description)` field, you must use `(script)` field to define scripts.
+Use `(description)` to label a script in `merry ls -d`.
+In a standard script definition, put the commands under `(scripts)`.
 
 ```yaml
 build:
@@ -171,9 +166,10 @@ build:
     - dart run build_runner build
 ```
 
-**Configure multiline scripts**
+### Configure multiline scripts
 
-Note that in the list of scripts, executions will happen in separate processes. You can use `&&` to execute multiple scripts in the same process.
+Each command in a list runs in a separate process.
+Use `&&` within one command string to run shell commands in the same process.
 
 ```yaml
 # > or | can be used to define multiline strings, this is a standard YAML syntax
@@ -184,18 +180,16 @@ build: >
 # the second line won't be called if generated.txt does not exist
 ```
 
-**Use references**
+### Use references
 
-When defining scripts, you can reference to other scripts via `$` syntax. These references to scripts won't be executed with a separate merry process. For example,
+Use `$name` to call another configured script in the same Merry process.
+Write the reference and its optional arguments as a separate list item.
 
 ```yaml
-test:
-  - dart run test
-  - echo "test completed"
+test: dart test
 build:
-  - $test # instead of using merry test
-  - $test --ignored # even with arguments
-  - flutter build
+  - $test --reporter expanded
+  - flutter build web
 generate:
   env:
     - echo env
@@ -204,12 +198,10 @@ release:
   - $build
 ```
 
-`merry test` will spawn a new merry process to execute, while references won't, reducing the time took to run dart code, and spawn that process.
-But note that references will take a whole line of script. For example, you have to give a separate line for a subcommand, you can't use them together with other scripts or sandwiched in a string.
+### Platform-specific scripts
 
-**Platform-specific scripts**
-
-Use `(linux)`, `(macos)`, or `(windows)` keys to define platform-dependent scripts. The correct one is selected automatically at runtime; `(scripts)` is used as a fallback when no key matches the current OS.
+Use `(linux)`, `(macos)`, or `(windows)` to select commands for the current OS.
+When no platform-specific commands apply, Merry tries `(scripts)` and then `(default)`.
 
 ```yaml
 open:
@@ -218,7 +210,7 @@ open:
   (windows): explorer .
 ```
 
-**Default script for a command group**
+### Default script for a command group
 
 When a command group is called without a sub-command, the `(default)` script is executed.
 
@@ -233,23 +225,26 @@ merry build      # runs flutter build apk
 merry build web  # runs flutter build web
 ```
 
-**Positional arguments**
+### Positional arguments
 
-Use `$1`, `$2`, etc. to inject individual arguments from the command line into a script. Remaining arguments not consumed by positional tokens are appended at the end.
+Use `$1`, `$2`, and so on to substitute individual arguments after `--` into a script.
+Merry appends arguments that no positional token consumes.
+Positional values follow the character restrictions described under [Variable substitution](#variable-substitution).
 
 ```yaml
 greet: echo Hello $1
-run: dart run $1 $2
+run: dart run $1
 ```
 
 ```bash
-merry greet World   # → echo Hello World
-merry run bin/main  # → dart run bin/main
+merry run greet -- World              # runs echo Hello World
+merry run run -- bin/main.dart        # runs dart run bin/main.dart
 ```
 
-**Working directory**
+### Working directory
 
-Use `(workdir)` to run a script inside a specific directory. The path is relative to the project root.
+Use `(workdir)` to run a script inside a specific directory.
+Relative paths start at the project root.
 
 ```yaml
 native:
@@ -257,9 +252,9 @@ native:
   (scripts): cargo build --release
 ```
 
-**Command aliases**
+### Command aliases
 
-Use `(aliases)` to define short aliases for a command. Aliases can be a single string or a list of strings.
+Use `(aliases)` to define a short name or list of short names for a script.
 
 ```yaml
 install:
@@ -272,12 +267,14 @@ merry i   # → merry install
 merry in  # → merry install
 ```
 
-**Variable substitution**
+### Variable substitution
 
-Define reusable variables in a `(variables)` section at the top level or inside any command group. Reference them with `${VAR}` syntax in scripts. Environment variables are used as a fallback for undefined names.
-merry splices a substituted value into the command as text, so a `(variables)` value or an environment fallback value may contain only letters, digits, spaces and `_@%+=:,./-`. merry refuses to run the script when a value contains any other character.
+Define reusable variables in `(variables)` and reference them with `${VAR}` in scripts.
+Merry uses environment variables as a fallback for undefined names.
+Substituted variables and positional values may contain only letters, digits, spaces, and `_@%+=:,./-` on macOS and Linux.
 On Windows the allowed set drops `%`, because `cmd` expands `%VAR%` even inside quotes, and adds `\`, so a Windows path such as `C:\Users\me` passes.
-On Windows the arguments that merry appends to the command are checked against the same set. They are the arguments after `--` and the arguments that a `$name` reference passes (for example `test\foo_test.dart` in `$test test\foo_test.dart`), when no `$N` consumes them. On macOS and Linux, appended arguments are single-quoted and can hold any character.
+The Windows restrictions also apply to appended arguments from `--` or a `$name` reference when no positional token consumes them.
+On macOS and Linux, Merry quotes appended arguments when needed.
 To use an environment variable that holds other characters (for example a URL with a query string) on macOS and Linux, let the shell expand it instead of merry: replace `${NAME}` with `"$NAME"`, or with `$NAME` when the placeholder is already inside double quotes (for example `tool "${NAME}"` becomes `tool "$NAME"`).
 When a letter, digit or `_` follows the placeholder, end the name with a quote, or the shell reads a longer variable name: `${NAME}suffix` becomes `"$NAME"suffix`, and `"${NAME}_x"` becomes `"$NAME""_x"`.
 When the placeholder is inside single quotes, close the single quotes around it, because the shell does not expand a variable inside single quotes: `'a${NAME}b'` becomes `'a'"$NAME"'b'`.
@@ -290,7 +287,7 @@ When the placeholder is inside single quotes, close the single quotes around it,
 bundle: flutter build apk --output ${OUTPUT} --${MODE}
 ```
 
-**JSON output for tooling integration**
+### JSON output for tooling integration
 
 Use `--output=json` (or `-o json`) to emit a machine-readable JSON payload — useful for VS Code extensions, shell scripts, or any tool that needs to enumerate available scripts programmatically.
 
@@ -317,7 +314,7 @@ merry ls --output=json
 }
 ```
 
-**VS Code task output**
+### VS Code task output
 
 Use `--output=tasks` to generate a VS Code `.vscode/tasks.json` file, so that every script becomes an entry in the Run Task quick pick.
 Each task runs one script through the local `merry:merry` executable, so add `merry` as a dev dependency first.
@@ -335,23 +332,23 @@ merry ls -o json        # machine-readable JSON
 merry ls -o tasks       # VS Code tasks.json
 ```
 
-**Create a starter config**
+### Create a starter config
 
-Use this command to set up merry in a project that does not have it yet.
-It detects whether the project is a Flutter app, a Flutter plugin, or a plain Dart package, and generates only the scripts that project can actually run — the build targets come from the platform directories that exist, and `generate` is written only when `build_runner` is a dependency.
+`merry init` detects Flutter apps, Flutter plugins, and plain Dart packages.
+It adds build targets for existing platform directories and a `generate` script when the project depends on `build_runner`.
 
 ```bash
 merry init
 ```
 
-If `pubspec.yaml` points to a missing script file, `merry init` creates it at the configured path.
-If it already defines scripts inline, nothing is changed at all.
-Use `merry init --dry-run` to preview file changes.
-In a terminal, replacing an existing script file requires confirmation.
-Without a terminal, an existing linked file is kept, and an existing unlinked file stops initialization with an error.
-Use `merry init --yes` to explicitly replace an existing script file without a prompt.
+- If `pubspec.yaml` points to a missing script file, Merry creates it at the configured path.
+- If `pubspec.yaml` defines scripts inline, Merry preserves them.
+- In a terminal, Merry asks before replacing an existing script file.
+- Without a terminal, Merry keeps an existing linked file and reports an error if an unlinked `merry.yaml` already exists.
+- Use `merry init --dry-run` to preview the result without writing files.
+- Use `merry init --yes` to replace an existing script file without a prompt.
 
-**List available scripts**
+### List available scripts
 
 Use this command to see what scripts are available in the current configuration.
 
@@ -359,15 +356,16 @@ Use this command to see what scripts are available in the current configuration.
 merry ls # --description or -d to output descriptions
 ```
 
-**Check the location of the merry scripts**
+### Check the location of the merry scripts
 
-Use this command to see the location (both absolute and relative) path of the merry script file. You can also use this to check if the scripts are correctly formatted or the location is correct.
+`merry source` prints the path to the script config and checks that Merry can read it.
+Use `--absolute` for an absolute path or `--no-check` to print the configured path without loading the script config.
 
 ```bash
 merry source # --absolute or -a to show absolute path
 ```
 
-**Upgrade merry**
+### Upgrade merry
 
 ```bash
 dart pub global activate merry # or
@@ -378,23 +376,23 @@ merry upgrade # will run `dart pub global activate merry`
 
 ## Migrating from derry
 
-1. Deactivate derry and install merry:
+1. Deactivate derry and install Merry.
    ```bash
    dart pub global deactivate derry
    dart pub global activate merry
    ```
-2. Replace all `derry` invocations with `merry`
-3. Optionally rename `derry.yaml` → `merry.yaml` and update the `scripts:` value in `pubspec.yaml`
-4. No changes to script definitions are required — the format is fully compatible
+2. Replace `derry` invocations with `merry`.
+3. Keep your existing script config path, or rename `derry.yaml` to `merry.yaml` and update `scripts` in `pubspec.yaml`.
+4. Check positional arguments and variable values against Merry's character restrictions.
 
 <br>
 
 ## Why & How
 
-Honestly, I needed it. It was easy to make, though I had a hard time implementing the script execution. Since Dart's `Process` isn't good at executing system commands, I used Rust with the help of _Foreign Function Interfaces_. For execution, currently `cmd` is used for Windows and `bash` is used for Linux and Mac.
-
-<br>
+Merry started as a way to save frequently used commands.
+The CLI uses Dart FFI to invoke a Rust library that runs the configured shell commands.
 
 ## Currently Supported Platforms
 
-64bit Linux, Windows, and Mac are currently supported.
+Merry ships native libraries for Linux x64, macOS x64 and ARM64, and Windows x64.
+It runs scripts with Bash on Linux and macOS and with `cmd` on Windows.
