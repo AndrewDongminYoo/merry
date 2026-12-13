@@ -9,57 +9,45 @@ import 'package:tint/tint.dart';
 @Deprecated('Use RunCommand instead.')
 typedef RunCommmand = RunCommand;
 
-/// The `merry run` command
-/// which parses the arguments and execute the scripts in
-/// the executor using ffi.
-///
-/// Note:
-///
-/// - the package name, version, and the script will also be
-/// printed out as the info message
+/// Runs a configured script and prints its execution log unless quiet mode is enabled.
 class RunCommand extends Command<int> {
+  RunCommand() {
+    argParser.addFlag('quiet', help: 'suppress the banner and command echoes', negatable: false);
+  }
+
   @override
   String get name => 'run';
 
   @override
   String get description => 'find the script definition and execute it';
 
-  Map<String, dynamic> _parseExtras(List<String> args) {
-    final flag = args.contains('--');
+  String get _commandPath => super.invocation.replaceFirst(RegExp(r' \[arguments\]$'), '');
 
-    if (flag) {
-      final start = args.indexOf('--');
-      return <String, List<String>>{
-        'args': args.sublist(0, start).toList(),
-        'extra': args.sublist(start + 1).toList(),
-      };
-    } else {
-      return <String, List<String>>{'args': args, 'extra': <String>[]};
-    }
-  }
+  @override
+  String get invocation => '$_commandPath [options] <script> [-- <script-args>...]';
+
+  @override
+  String get usageFooter =>
+      '\nExamples:\n  $_commandPath --quiet test\n  $_commandPath build -- --delete-conflicting-outputs';
 
   @override
   Future<int> run() async {
-    final argResults = super.argResults!;
+    final args = argResults!;
+    final separator = args.arguments.indexOf('--');
+    final extra = separator < 0 ? const <String>[] : args.arguments.sublist(separator + 1);
+    // ArgParser includes the arguments after `--` in `rest`.
+    final script = args.rest.take(args.rest.length - extra.length).join(' ').trim();
+    if (script.isEmpty) usageException('Missing script name. Try `$_commandPath test`.');
 
-    final parsed = _parseExtras(argResults.arguments);
-    final args = super.argParser.parse(parsed['args'] as Iterable<String>).rest;
-    final extra = parsed['extra'] as List<String>;
+    final quiet = args.flag('quiet');
+    final pubspec = Pubspec();
+    final info = await pubspec.getInfo();
+    final scripts = await pubspec.getScripts();
+    final registry = ScriptsRegistry(scripts, echoCommands: !quiet);
 
-    if (args.isEmpty) {
-      stdout.writeln(super.usage);
-      return 0;
-    } else {
-      final arg = args.join(' ').trim();
-
-      final pubspec = Pubspec();
-      final info = await pubspec.getInfo();
-      final scripts = await pubspec.getScripts();
-
-      final registry = ScriptsRegistry(scripts);
-
-      stdout.writeln('> ${displaySafe('$info')} ${displaySafe(arg)}'.bold());
-      return registry.runScript(arg, extra: extra);
+    if (!quiet) {
+      stdout.writeln('> ${displaySafe('$info')} ${displaySafe(script)}'.bold());
     }
+    return registry.runScript(script, extra: extra);
   }
 }

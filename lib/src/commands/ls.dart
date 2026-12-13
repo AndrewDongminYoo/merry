@@ -54,6 +54,9 @@ class ListCommand extends Command<int> {
   String get description => 'list available scripts in the current config';
 
   @override
+  String get usageFooter => '\nExamples:\n  merry ls --description\n  merry ls --output=json';
+
+  @override
   Future<int> run() async {
     final argResults = super.argResults!;
     rejectRest(argResults, usage);

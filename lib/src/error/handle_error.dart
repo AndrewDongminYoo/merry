@@ -19,6 +19,11 @@ void handleError(MerryError e) {
 
       buffer.writeln('$prefix Unable to find script named "${displaySafe(scriptRun)}".');
 
+      if (suggestions.isEmpty) {
+        buffer.writeln('$prefix Run `merry ls` to list configured scripts.');
+        break;
+      }
+
       final bestMatch = StringSimilarity.findBestMatch(
         scriptRun,
         suggestions,

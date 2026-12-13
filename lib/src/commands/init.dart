@@ -1,4 +1,5 @@
-import 'dart:io' show Directory, File, FileMode, FileSystemEntity, FileSystemEntityType, Link, stdin, stdout;
+import 'dart:io'
+    show Directory, File, FileMode, FileSystemEntity, FileSystemEntityType, Link, StdinException, stdin, stdout;
 
 import 'package:args/command_runner.dart';
 import 'package:merry/error.dart' show ErrorCode, MerryError;
@@ -12,6 +13,18 @@ const String defaultScriptsFileName = 'merry.yaml';
 /// Asks the user a yes/no question. Injectable so `merry init` can be tested
 /// without a terminal.
 typedef Confirm = bool Function(String question);
+
+bool _hasInteractiveStdin() {
+  if (!stdin.hasTerminal) return false;
+  try {
+    // Dart can classify /dev/null as a terminal because it is a character device.
+    // Reading the terminal mode succeeds for terminals in either line or raw mode.
+    stdin.lineMode;
+    return true;
+  } on StdinException {
+    return false;
+  }
+}
 
 bool _promptYesNo(String question) {
   stdout.write('$question [y/N] ');
@@ -121,18 +134,21 @@ bool _dependsOn(JsonMap content, String package) {
 /// no `flutter build apk` without an `android/` directory, no `generate`
 /// without `build_runner`.
 ///
-/// A project that already defines its scripts inline in `pubspec.yaml` is left
-/// untouched; one that points at a script file is only overwritten after the
-/// user confirms.
+/// Inline scripts in `pubspec.yaml` are preserved.
+/// Replacing a script file requires confirmation or `--yes`.
 class InitCommand extends Command<int> {
-  InitCommand({String? projectPath, Confirm confirm = _promptYesNo})
+  InitCommand({String? projectPath, Confirm? confirm})
     : projectPath = projectPath ?? Directory.current.path,
-      _confirm = confirm;
+      _confirm = confirm {
+    argParser
+      ..addFlag('dry-run', help: 'preview the config changes without writing files', negatable: false)
+      ..addFlag('yes', help: 'replace an existing script file without prompting', negatable: false);
+  }
 
   /// Directory holding the `pubspec.yaml` to initialize.
   final String projectPath;
 
-  final Confirm _confirm;
+  final Confirm? _confirm;
 
   @override
   String get name => 'init';
@@ -141,8 +157,14 @@ class InitCommand extends Command<int> {
   String get description => 'create a starter merry config for this project';
 
   @override
+  String get usageFooter => '\nExamples:\n  merry init --dry-run\n  merry init';
+
+  @override
   Future<int> run() async {
-    rejectRest(super.argResults!, usage);
+    final args = argResults!;
+    rejectRest(args, usage);
+    final dryRun = args.flag('dry-run');
+    final yes = args.flag('yes');
 
     final pubspec = Pubspec(currentDirPath: projectPath);
 
@@ -233,15 +255,41 @@ class InitCommand extends Command<int> {
       throw MerryError(type: ErrorCode.invalidScripts);
     }
 
-    final scriptsFile = File(scriptsPath);
+    final exists = existingType == FileSystemEntityType.file;
     final linked = content.containsKey(scriptsKey);
+    final targetLabel = displaySafe(target);
 
-    if (existingType == FileSystemEntityType.file &&
-        !_confirm('${displaySafe(target)} already exists. Replace its contents?')) {
+    final needsConfirmation = exists && !yes;
+    if (needsConfirmation && _confirm == null && !_hasInteractiveStdin()) {
+      if (linked) {
+        stdout.writeln('merry is already configured with $targetLabel. Nothing changed.');
+        return 0;
+      }
+      const hint = 'Run `merry init --yes` to replace it and link it.';
+      if (dryRun) {
+        stdout.writeln('Would stop because $targetLabel already exists. $hint');
+        return 0;
+      }
+      usageException('$targetLabel already exists. $hint');
+    }
+
+    if (dryRun) {
+      if (needsConfirmation) {
+        stdout.writeln('Would ask before replacing $targetLabel.');
+        if (!linked) stdout.writeln('Would link $targetLabel from $pubspecFileName after confirmation.');
+      } else {
+        stdout.writeln(exists ? 'Would replace $targetLabel.' : 'Would create $targetLabel.');
+        if (!linked) stdout.writeln('Would link $targetLabel from $pubspecFileName.');
+      }
+      return 0;
+    }
+
+    if (needsConfirmation && !(_confirm ?? _promptYesNo)('$targetLabel already exists. Replace its contents?')) {
       stdout.writeln('Nothing changed.');
       return 0;
     }
 
+    final scriptsFile = File(scriptsPath);
     await scriptsFile.parent.create(recursive: true);
     await scriptsFile.writeAsString(_buildTemplate(content, projectPath));
 
@@ -253,7 +301,7 @@ class InitCommand extends Command<int> {
     await Pubspec(currentDirPath: projectPath).getScripts();
 
     stdout.writeln(
-      linked ? 'Wrote ${displaySafe(target)}.' : 'Wrote ${displaySafe(target)} and linked it from $pubspecFileName.',
+      linked ? 'Wrote $targetLabel.' : 'Wrote $targetLabel and linked it from $pubspecFileName.',
     );
     stdout.writeln('Run `merry ls` to see the available scripts.');
     return 0;

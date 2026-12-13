@@ -41,6 +41,9 @@ class UpgradeCommand extends Command<int> {
   String get description => 'upgrade to the latest version of merry itself';
 
   @override
+  String get usageFooter => '\nExamples:\n  merry upgrade';
+
+  @override
   Future<int> run() {
     rejectRest(super.argResults!, usage);
 

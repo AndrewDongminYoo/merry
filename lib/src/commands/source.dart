@@ -39,6 +39,9 @@ class SourceCommand extends Command<int> {
   String get description => 'find the location of the merry config file';
 
   @override
+  String get usageFooter => '\nExamples:\n  merry source\n  merry source --absolute';
+
+  @override
   Future<int> run() async {
     final argResults = super.argResults!;
     rejectRest(argResults, usage);
