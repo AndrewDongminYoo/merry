@@ -129,12 +129,13 @@ void main() {
     };
     for (final entry in examples.entries) {
       final result = await merry([if (entry.key.isNotEmpty) entry.key, '--help']);
+      final output = (result.stdout as String).replaceAll('\r\n', '\n');
       expect(result.exitCode, 0);
-      expect(result.stdout, contains('Examples:\n  merry '));
-      expect(result.stdout, contains('  ${entry.value}'));
+      expect(output, contains('Examples:\n  merry '));
+      expect(output, contains('  ${entry.value}'));
       expect(result.stderr, isEmpty);
       if (entry.key == 'run') {
-        expect(result.stdout, contains('Usage: merry run [options] <script> [-- <script-args>...]'));
+        expect(output, contains('Usage: merry run [options] <script> [-- <script-args>...]'));
       }
     }
   });
