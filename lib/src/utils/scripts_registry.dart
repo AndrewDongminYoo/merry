@@ -68,12 +68,15 @@ class ScriptsRegistry {
   /// Runs a single command string, returning its exit code. Injectable so the
   /// hook/list control flow can be unit-tested without spawning a real shell.
   final Future<int> Function(String) _runCommand;
+  final bool _echoCommands;
 
   /// Constructs a [ScriptsRegistry] from a [JsonMap].
   ScriptsRegistry(
     JsonMap scriptsMap, {
+    bool echoCommands = true,
     Future<int> Function(String)? runCommand,
   }) : scripts = scriptsMap,
+       _echoCommands = echoCommands,
        _runCommand = runCommand ?? bindings.runScript;
 
   /// A list of all possible paths,
@@ -302,7 +305,7 @@ class ScriptsRegistry {
         );
         final positional = applyPositionalArgs(normalizedScript, extra);
         final command = _joinStrings([positional.key, ..._quoteAppended(positional.value)]);
-        await _echoCommand(formatCommandEcho(template, positional.value));
+        if (_echoCommands) await _echoCommand(formatCommandEcho(template, positional.value));
         exitCode = await _runCommand(command);
       }
 

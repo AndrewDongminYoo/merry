@@ -86,7 +86,6 @@ merry init
 ```
 
 The generated scripts follow what the project actually declares — no `flutter build apk` without an `android/` directory, no `generate` without `build_runner`.
-A project that already keeps its scripts inline in `pubspec.yaml` is left alone, and an existing script file is only replaced after you confirm.
 
 When called, merry will look for a `pubspec.yaml` file in the current directory, and will throw an error if it doesn't exist. The scripts can be declared within the `scripts` node of the `pubspec.yaml` file.
 
@@ -100,6 +99,8 @@ merry build
 # or even with additional arguments
 merry build -- --delete-conflicting-outputs
 ```
+
+Use `merry run --quiet <script>` when a pipeline needs the script's stdout without merry's execution log.
 
 <br>
 
@@ -303,12 +304,12 @@ merry ls --output=json
   "version": "1.0.0",
   "scripts": [
     {
-      "path": "build",
+      "name": "build",
       "commands": ["dart run build_runner build"],
       "description": "Regenerate all generated files"
     },
     {
-      "path": "native build",
+      "name": "native build",
       "commands": ["cargo build --release"],
       "workdir": "packages/native"
     }
@@ -343,8 +344,12 @@ It detects whether the project is a Flutter app, a Flutter plugin, or a plain Da
 merry init
 ```
 
-If `pubspec.yaml` already points at a script file, that file is initialized in place and `pubspec.yaml` is left untouched.
+If `pubspec.yaml` points to a missing script file, `merry init` creates it at the configured path.
 If it already defines scripts inline, nothing is changed at all.
+Use `merry init --dry-run` to preview file changes.
+In a terminal, replacing an existing script file requires confirmation.
+Without a terminal, an existing linked file is kept, and an existing unlinked file stops initialization with an error.
+Use `merry init --yes` to explicitly replace an existing script file without a prompt.
 
 **List available scripts**
 

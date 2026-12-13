@@ -5,13 +5,20 @@ import 'package:merry/commands.dart';
 import 'package:merry/error.dart';
 import 'package:merry/version.dart';
 
+class _MerryCommandRunner extends CommandRunner<int> {
+  _MerryCommandRunner() : super('merry', 'A script runner/manager for dart.');
+
+  @override
+  String get usageFooter => '\nExamples:\n  merry ls --output=json\n  merry run test';
+}
+
 Future<void> main(List<String> arguments) async {
   final exitCode = await runMerry(arguments);
   exit(exitCode);
 }
 
 Future<int> runMerry(List<String> arguments) async {
-  final runner = CommandRunner<int>('merry', 'A script runner/manager for dart.');
+  final runner = _MerryCommandRunner();
 
   runner
     ..addCommand(RunCommand())
