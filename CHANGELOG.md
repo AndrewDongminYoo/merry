@@ -1,3 +1,28 @@
+## [2.7.0] - 2026-12-14
+
+### Added
+
+- `merry run --quiet` suppresses the execution banner and command echoes, including those from hooks and referenced scripts, while preserving the script's standard streams and exit status.
+- `merry init --dry-run` previews changes, and `merry init --yes` explicitly authorizes replacing an existing script file without prompting.
+- Top-level and command help include examples.
+  `merry run --help` shows where to put the script name and arguments passed after `--`.
+
+### Changed
+
+- With non-interactive input, `merry init` leaves an existing linked script file in place and reports a conflict if an unlinked `merry.yaml` already exists.
+  Use `merry init --yes` in automation that intentionally replaces a file.
+- `merry run` without a script name now exits with an error and shows a valid invocation.
+
+### Fixed
+
+- Running an unknown script with an empty script list now reports the missing script and suggests `merry ls`.
+- The README uses `scripts[].name` in the JSON example and documents the supported native platforms and argument syntax.
+
+### Internal
+
+- Rebuilt the native libraries with updated Rust dependencies.
+- Kept development dependencies compatible with the minimum Dart SDK and added the pub.dev dry run to pull-request checks.
+
 ## [2.6.0] - 2026-11-22
 
 ### Changed
